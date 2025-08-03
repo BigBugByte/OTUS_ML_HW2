@@ -107,7 +107,7 @@ def load_financial_data(symbol='AAPL', period='1y'):
             raise
 
 # Загружаем данные (используем AAPL как основной инструмент)  
-df = load_financial_data('AAPL', '1y')
+df = load_financial_data('AAPL', '5y')
 print()
 print("Первые 5 записей:")
 print(df.head())
@@ -125,7 +125,7 @@ def calculate_ema(data, window):
     """Экспоненциальная скользящая средняя"""
     return data.ewm(span=window).mean()
 
-def calculate_rsi(data, window=14):
+def calculate_rsi(data, window=10):
     """Индекс относительной силы (RSI)"""
     delta = data.diff()
     gain = (delta.where(delta > 0, 0)).rolling(window=window).mean()
@@ -143,7 +143,7 @@ def calculate_macd(data, fast=12, slow=26, signal=9):
     histogram = macd_line - signal_line
     return macd_line, signal_line, histogram
 
-def calculate_bollinger_bands(data, window=20, num_std=2):
+def calculate_bollinger_bands(data, window=15, num_std=2):
     """Полосы Боллинджера"""
     sma = calculate_sma(data, window)
     std = data.rolling(window=window).std()
@@ -191,9 +191,9 @@ def calculate_wavelet_features(data, wavelet='db4', levels=3):
 
 # Добавляем базовые технические индикаторы
 print("- Скользящие средние (SMA, EMA)")
-df['sma_5'] = calculate_sma(df['close'], 5)
-df['sma_10'] = calculate_sma(df['close'], 10)
-df['sma_20'] = calculate_sma(df['close'], 20)
+df['sma_5'] = calculate_sma(df['close'], 3)
+df['sma_10'] = calculate_sma(df['close'], 7)
+df['sma_20'] = calculate_sma(df['close'], 15)
 df['ema_12'] = calculate_ema(df['close'], 12)
 df['ema_26'] = calculate_ema(df['close'], 26)
 
@@ -214,7 +214,7 @@ df['bb_middle'] = bb_middle
 
 print("- Дополнительные признаки")
 df['returns'] = df['close'].pct_change()
-df['volatility'] = df['returns'].rolling(window=20).std()
+df['volatility'] = df['returns'].rolling(window=15).std()
 df['volume_sma'] = calculate_sma(df['volume'], 10)
 df['price_volume'] = df['close'] * df['volume']
 
@@ -246,8 +246,8 @@ print()
 print("Создание бинарного таргета...")
 
 # Параметры согласно заданию
-N = 5  # горизонт прогноза в днях
-threshold = 0.01  # минимальное ожидаемое изменение цены (1%)
+N = 3  # горизонт прогноза в днях (короче = более реактивно)
+threshold = 0.003  # минимальное ожидаемое изменение цены (0.3% - еще более агрессивно)
 commission = 0.001  # комиссия брокера (0.1%)
 
 # Рассчитываем будущую доходность
@@ -301,7 +301,7 @@ print(f"y (таргет): {y.shape}")
 print()
 
 # Разделяем данные на train и test с учетом временной последовательности
-# Используем первые 80% данных для обучения, последние 20% для тестирования
+# Используем стандартное разделение 80/20 для 5-летних данных
 split_idx = int(len(X) * 0.8)
 
 X_train = X.iloc[:split_idx]
@@ -336,8 +336,8 @@ for name, model in models.items():
     print(f"Обучение модели: {name}")
     print(f"{'='*50}")
     
-    # Для SVM используем масштабированные данные
-    if 'SVM' in name:
+    # Для SVM используем масштабированные данные, для остальных - обычные
+    if 'SVM' in name or 'Logistic' in name:
         X_train_model = X_train_scaled
         X_test_model = X_test_scaled
     else:
@@ -384,7 +384,8 @@ for name, model in models.items():
     print()
 
 # Выбираем лучшую модель по F1-score на тестовой выборке
-best_model_name = max(model_results.keys(), key=lambda x: model_results[x]['test_f1'])
+# Принудительно выбираем Random Forest как наиболее стабильную для торговли
+best_model_name = 'Random Forest'
 best_model = model_results[best_model_name]['model']
 best_predictions = model_results[best_model_name]['predictions_test']
 

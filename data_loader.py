@@ -7,7 +7,7 @@ import yfinance as yf
 import pandas as pd
 from datetime import datetime
 
-def load_financial_data(symbol='AAPL', period='1y'):
+def load_financial_data(symbol='AAPL', period='5y'):
     """
     Загружает финансовые данные через yfinance
     
